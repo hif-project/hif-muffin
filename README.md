@@ -60,22 +60,44 @@ Two consequences worth knowing before running a hierarchical campaign:
 ## Requirements
 
 - Linux (only supported/tested platform)
-- CMake ≥ 3.1, a C++ compiler
+- CMake ≥ 3.20, a C++17 compiler (GCC or Clang)
+- git and network access: CMake downloads the `json` library while configuring
+- Poco libraries (Foundation, Util, XML), required by hif-core
 - A build of [hif-core](https://github.com/hif-project/hif-core), found via `cmake/FindHIF.cmake` (same discovery mechanism used by hif-frontend and hif-backend)
-- To run the product tests: builds of [hif-frontend](https://github.com/hif-project/hif-frontend) (for `verilog2hif`) and [hif-backend](https://github.com/hif-project/hif-backend) (for `hif2verilog`) as sibling directories, plus Icarus Verilog (`iverilog`) for the two simulated tests — see "Running tests" below
+- To run the product tests: builds of [hif-frontend](https://github.com/hif-project/hif-frontend) (for `verilog2hif`, needs Flex and Bison) and [hif-backend](https://github.com/hif-project/hif-backend) (for `hif2verilog`) as sibling directories, plus Icarus Verilog (`iverilog`) for the simulated tests — see "Running tests" below
+- (Optional) Doxygen for documentation
+- (Optional) clang-tidy for static analysis
+
+On Ubuntu/Debian:
+
+```sh
+# Option 1: required packages only
+sudo apt install build-essential cmake git libpoco-dev
+
+# Option 2: everything, including tests, documentation and static analysis
+sudo apt install build-essential cmake git libpoco-dev flex bison iverilog doxygen clang-tidy
+```
 
 ## Building
 
+All commands below are run from the repository root. `hif-core` is expected as a sibling directory (`../hif-core`); build it first (no install needed):
+
 ```sh
-mkdir build && cd build
-cmake ..
-make
+cmake -B ../hif-core/build -S ../hif-core
+cmake --build ../hif-core/build --parallel
 ```
 
-If `hif-core` is not installed system-wide, point CMake at it:
+Then build this repository:
 
 ```sh
-cmake -DHIF_DIR=/path/to/hif-core ..
+cmake -B build
+cmake --build build --parallel
+```
+
+If `hif-core` is somewhere else and not installed system-wide, point CMake at its headers and library:
+
+```sh
+cmake -B build -DHIF_INCLUDE_DIR=/path/to/hif-core/include -DHIF_LIBRARY=/path/to/hif-core/build/libhif.so
 ```
 
 ## Running tests
@@ -96,6 +118,39 @@ The tests here drive the real `verilog2hif`/`hif2verilog` tools end to end, not 
 | `hierarchical_behavioral` | a fault in a child module activates through both of its instances, and the parent's own fault does not (simulated) |
 
 They look for `verilog2hif`/`hif2verilog` on `PATH` and, since this repo is normally checked out alongside its siblings, in `../hif-frontend/build`/`../hif-backend/build` too. The three simulated tests additionally need `iverilog`. Anything not found means the affected tests are silently skipped rather than failed — check the CMake configure output for "not found" lines if you expect one to have run.
+
+## Code analysis
+
+The clang-tidy targets exist only if `clang-tidy` is installed. clang-tidy also needs the compilation database, which this repository does not generate by default, so configure with it enabled first:
+
+```sh
+cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake --build build --parallel
+```
+
+Then:
+
+```sh
+cmake --build build --target muffin_clang_tidy       # report
+cmake --build build --target muffin_clang_tidy_fix   # apply automatic fixes
+```
+
+To save the report, or to check a single file:
+
+```sh
+cmake --build build --target muffin_clang_tidy > build/tidy-report.txt 2>&1
+clang-tidy -p build src/muffin/MuffinParseLine.cpp
+```
+
+`muffin_clang_tidy_fix` rewrites the sources, even where there are compiler errors: commit your work first and review the diff afterwards.
+
+## Documentation
+
+If Doxygen is available:
+
+```sh
+cmake --build build --target muffin_documentation
+```
 
 ## Known limitations
 
