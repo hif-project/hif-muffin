@@ -92,6 +92,8 @@ add_executable(
 target_include_directories(muffin PRIVATE ${CMAKE_SOURCE_DIR}/include ${HIF_INCLUDE_DIR})
 # Link libraries.
 target_link_libraries(muffin PRIVATE ${HIF_LIBRARY} json::json)
+# C++ standard (hif-core headers require C++17).
+target_compile_features(muffin PRIVATE cxx_std_17)
 # Compilation options.
 if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     # Disable warnings for MSVC-specific "safe" functions like strcpy_s, etc.,
