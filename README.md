@@ -59,7 +59,7 @@ Two consequences worth knowing before running a hierarchical campaign:
 
 ## Requirements
 
-- Linux (only supported/tested platform)
+- Linux (primary platform, tested in CI); macOS also works, see [Building on macOS](#building-on-macos)
 - CMake ≥ 3.20, a C++17 compiler (GCC or Clang)
 - git and network access: CMake downloads the `json` library while configuring
 - Poco libraries (Foundation, Util, XML), required by hif-core
@@ -151,6 +151,42 @@ If Doxygen is available:
 ```sh
 cmake --build build --target muffin_documentation
 ```
+
+## Building on macOS
+
+Tested on Apple Silicon with AppleClang (Xcode Command Line Tools) and Homebrew. The steps are the same as on Linux, with these differences.
+
+Install the dependencies with Homebrew:
+
+```sh
+# Option 1: required packages only
+brew install cmake git poco
+
+# Option 2: everything, including tests, documentation and static analysis
+brew install cmake git poco bison flex icarus-verilog doxygen graphviz llvm
+```
+
+Build `hif-core` first, as described in its README (section "Building on macOS"). To run the product tests, also build `hif-frontend` and `hif-backend` as siblings, as described in their READMEs (section "Building on macOS").
+
+The `hif-core` headers need C++17, and AppleClang defaults to an older standard (errors such as `no template named 'is_integral_v' in namespace 'std'`). Pass `-DCMAKE_CXX_STANDARD=17`. GCC on Linux already defaults to C++17.
+
+```sh
+cmake -B build -DCMAKE_CXX_STANDARD=17
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+```
+
+As on Linux, configuring downloads the `json` library (`Retrieving json...`), so it needs network access.
+
+If `hif-core` is not a sibling directory, the library is `libhif.dylib` instead of `libhif.so`:
+
+```sh
+cmake -B build -DCMAKE_CXX_STANDARD=17 -DHIF_INCLUDE_DIR=/path/to/hif-core/include -DHIF_LIBRARY=/path/to/hif-core/build/libhif.dylib
+```
+
+For the clang-tidy targets, put Homebrew's `llvm` at the end of the `PATH` before configuring (`export PATH="$PATH:$(brew --prefix llvm)/bin"`), as in the `hif-core` README.
+
+`libhif.dylib` is a shared library: `muffin` loads it at every run, so rebuilding `hif-core` changes its behaviour without rebuilding this repository.
 
 ## Known limitations
 
